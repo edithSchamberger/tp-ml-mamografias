@@ -1,0 +1,11 @@
+semilla,comparacion,dif_auc,ic_lo,ic_hi,frac_dif_le_0,p_bilateral_aprox,n_boot_validos
+0,ResNet vs PCA px,0.1291,0.0637,0.198,0.0,0.0,1000
+0,ResNet vs PCA feat.,0.0336,-0.0051,0.0726,0.04,0.08,1000
+1,ResNet vs PCA px,0.1169,0.0479,0.1863,0.001,0.002,1000
+1,ResNet vs PCA feat.,0.0213,-0.0156,0.0602,0.128,0.256,1000
+2,ResNet vs PCA px,0.1158,0.0528,0.1847,0.001,0.002,1000
+2,ResNet vs PCA feat.,0.0203,-0.0124,0.0564,0.126,0.252,1000
+3,ResNet vs PCA px,0.1184,0.0589,0.1834,0.001,0.002,1000
+3,ResNet vs PCA feat.,0.0229,-0.0135,0.0608,0.11,0.22,1000
+4,ResNet vs PCA px,0.121,0.0511,0.1953,0.002,0.004,1000
+4,ResNet vs PCA feat.,0.0255,-0.0131,0.0642,0.084,0.168,1000

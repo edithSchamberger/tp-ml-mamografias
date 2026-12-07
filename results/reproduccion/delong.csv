@@ -1,0 +1,11 @@
+semilla,comparacion,auc_resnet,auc_base,p_valor
+0,ResNet vs PCA px,0.7812,0.6521,0.0
+0,ResNet vs PCA feat.,0.7812,0.7477,0.0604
+1,ResNet vs PCA px,0.769,0.6521,0.0
+1,ResNet vs PCA feat.,0.769,0.7477,0.2149
+2,ResNet vs PCA px,0.768,0.6521,0.0
+2,ResNet vs PCA feat.,0.768,0.7477,0.217
+3,ResNet vs PCA px,0.7706,0.6521,0.0
+3,ResNet vs PCA feat.,0.7706,0.7477,0.1925
+4,ResNet vs PCA px,0.7731,0.6521,0.0
+4,ResNet vs PCA feat.,0.7731,0.7477,0.1463

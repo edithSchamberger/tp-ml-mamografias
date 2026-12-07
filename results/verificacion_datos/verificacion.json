@@ -1,0 +1,10 @@
+{
+  "lesiones": 3568,
+  "sin_recorte": 1,
+  "imagenes_usadas": 3567,
+  "pacientes": 1566,
+  "pct_malignas": 40.8,
+  "recortes_tomados_de_columna_mascara": 1,
+  "pacientes_en_mas_de_una_particion": 0,
+  "sospechosas_de_ser_mascara": 0
+}
