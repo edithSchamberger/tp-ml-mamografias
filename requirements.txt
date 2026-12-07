@@ -1,0 +1,17 @@
+# Versiones con las que se probó el código localmente (Python 3.12, CPU, diciembre de 2026).
+# La corrida del paper se hizo en Google Colab con las versiones preinstaladas en ese momento,
+# que el notebook no registró; run_all las guarda en datos_para_el_paper.json.
+#
+# Mínimos: torch >= 2.3 (torch.amp.GradScaler("cuda")) y torchvision >= 0.16 (transforms.v2).
+# Para GPU NVIDIA, instalar torch/torchvision desde https://pytorch.org con la versión de CUDA que
+# corresponda. En Colab no hace falta instalar nada salvo kagglehub.
+torch==2.15.0
+torchvision==0.29.2
+numpy==2.5.4
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+pillow==13.0.0
+tqdm==4.70.1
+kagglehub==1.0.3
