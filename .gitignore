@@ -4,6 +4,7 @@ datos/
 *.dcm
 *.zip
 cbis-ddsm*/
+.data_root
 
 # --- Pesos de modelos ---
 *.pt
