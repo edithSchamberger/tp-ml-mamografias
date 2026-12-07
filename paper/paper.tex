@@ -1,0 +1,267 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[margin=1.9cm,columnsep=0.7cm]{geometry}
+\usepackage{graphicx,booktabs,amsmath,amssymb,caption,enumitem,url}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\tablename}{Tabla}
+\renewcommand{\refname}{Referencias}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.2em}
+\urlstyle{same}
+\setlength{\parindent}{1.1em}
+\hyphenpenalty=200
+
+\title{\vspace{-0.6cm}\textbf{Clasificación de lesiones mamográficas: fine-tuning de una ResNet frente a baselines lineales con PCA}}
+\author{Danisa Fernández\quad Horacio Patricelli\quad Edith Schamberger\\[3pt]
+\small\itshape Universidad de Palermo · Maestría en Tecnología de la Información\\
+\small\itshape Machine Learning · Prof. Marcelo Bozunovsky}
+\date{\small Diciembre de 2026}
+
+\begin{document}
+\twocolumn[
+\maketitle
+\begin{center}\begin{minipage}{0.9\textwidth}\small
+\textbf{Resumen.} Se aborda la clasificación binaria de lesiones detectadas en mamografías (benigna vs.\ maligna) con recursos computacionales limitados y un dataset público. Se comparan tres modelos: una red residual ResNet-34 preentrenada en ImageNet a la que se reentrena solo el último bloque, y dos baselines lineales que aplican análisis de componentes principales (PCA) y regresión logística regularizada, uno sobre los píxeles y otro sobre las características de la red congelada. Los tres se evalúan sobre 3.567 recortes de lesiones de CBIS-DDSM con la misma partición por paciente, mediante curvas de aprendizaje, curvas ROC, área bajo la curva (AUC), sensibilidad y especificidad, con intervalos de confianza por \emph{bootstrap} y cinco semillas. La ResNet reentrenada alcanzó un AUC en test de 0,771 $\pm$ 0,005, frente a 0,747 del baseline sobre características y 0,652 del baseline sobre píxeles. La diferencia con el primero no fue significativa (test de DeLong, $p > 0{,}05$ en las cinco semillas), y con el segundo sí ($p < 0{,}001$): la mayor parte de la ganancia proviene del preentrenamiento en ImageNet y no del reentrenamiento, que además sobreajusta a partir de la tercera época.
+
+\smallskip\noindent\textbf{Palabras clave:} clasificación, mamografías, transfer learning, ResNet, PCA, regresión logística, curva ROC.
+\end{minipage}\end{center}
+\vspace{4pt}
+]
+
+\section{Introducción}
+El cribado mamográfico es la principal herramienta de detección temprana del cáncer de mama. Cada estudio produce imágenes de muy alta resolución en las que las lesiones son pequeñas, están dispersas y pueden manifestarse como cambios sutiles del tejido. Por eso la interpretación es difícil, y el cribado produce falsos positivos que derivan en estudios adicionales y en biopsias que finalmente resultan benignas \cite{shen2021}.
+
+Shen et al.\ \cite{shen2021} proponen una arquitectura que combina un módulo global liviano, que genera mapas de saliencia sobre la imagen completa, con un módulo local de mayor capacidad que analiza los recortes más informativos, y los fusiona para la predicción final. Se entrena solo con etiquetas a nivel de imagen y alcanza un AUC de 0,93 para malignidad sobre un dataset propietario de más de un millón de imágenes. Ese entrenamiento está fuera del alcance de este trabajo, tanto por los datos como por el cómputo requerido.
+
+La pregunta que se plantea aquí es más acotada: \emph{con un dataset público y recursos limitados, ¿cuánto mejora el fine-tuning de una red preentrenada respecto de un clasificador lineal entrenado sobre las mismas imágenes?} Conviene aclarar el alcance: el dataset elegido contiene solo estudios con hallazgos, por lo que la tarea es caracterizar una lesión ya detectada y no decidir si un estudio de cribado es normal. Las contribuciones son:
+\begin{itemize}
+\item la comparación, con un mismo protocolo, entre una ResNet con fine-tuning parcial, un baseline PCA sobre píxeles y un baseline PCA sobre las características de la red congelada, lo que permite separar el aporte del preentrenamiento del aporte del reentrenamiento;
+\item la aplicación de un protocolo de evaluación con partición por paciente, umbral fijado en validación, varias semillas e intervalos de confianza;
+\item el análisis de las limitaciones de los tres enfoques en este escenario.
+\end{itemize}
+
+\section{Trabajos relacionados}
+AlexNet \cite{krizhevsky2012} mostró que una red convolucional profunda, entrenada con ReLU, aumentos de datos y \emph{dropout}, supera ampliamente a los métodos basados en características diseñadas a mano. En el mismo trabajo, una red preentrenada sobre la versión completa de ImageNet y luego ajustada sobre ILSVRC-2012 mejoró el error top-5 frente a una entrenada desde cero, lo que anticipa el transfer learning que se usa aquí.
+
+En mamografía, la mayoría de los estudios adaptan modelos diseñados para imágenes naturales: por ejemplo, VGGNet para clasificar la densidad mamaria y Faster R-CNN para localizar hallazgos sospechosos \cite{shen2021}. Estos modelos asumen que el objeto de interés es grande y saliente, algo que no ocurre en mamografías, donde las lesiones son pequeñas y el contexto global del tejido también es informativo. Shen L.\ et al.\ \cite{shen2019} entrenan primero un clasificador de recortes de lesiones sobre CBIS-DDSM y lo extienden luego a la imagen completa; Wu et al.\ \cite{wu2020} entrenan con el mismo dataset propietario de más de un millón de imágenes que usa \cite{shen2021}, y McKinney et al.\ \cite{mckinney2020} evalúan su sistema sobre 25.856 mujeres del Reino Unido y 3.097 de Estados Unidos; ambos comparan su desempeño con el de radiólogos.
+
+Shen Y.\ et al.\ \cite{shen2021} responden a la diferencia de escala entre lesión e imagen con una arquitectura de dos etapas que fusiona información global y local, y comparan su desempeño contra ResNet-34, Faster R-CNN y otros modelos. El presente trabajo toma de allí el protocolo de evaluación por ROC/AUC y la comparación contra una ResNet-34, pero reduce la escala: se usa un dataset público, una sola red con fine-tuning parcial y baselines lineales para medir qué parte del desempeño se debe a la red profunda y qué parte a la información ya presente en las imágenes.
+
+\section{Marco teórico}
+\subsection{Transfer learning y redes residuales}
+Las redes convolucionales profundas aprenden jerarquías de características: las primeras capas detectan bordes y texturas, y las últimas combinaciones específicas de la tarea. AlexNet \cite{krizhevsky2012} y VGG \cite{simonyan2015} mostraron que la profundidad mejora la clasificación en ImageNet \cite{deng2009}, pero las redes muy profundas son difíciles de optimizar. Las redes residuales \cite{he2016} lo resuelven con conexiones que suman la entrada de un bloque a su salida, de modo que cada bloque aprende una corrección sobre la identidad.
+
+Formalmente, un bloque residual calcula
+\begin{equation}
+y = \mathcal{F}(x,\{W_i\}) + x,
+\end{equation}
+donde $\mathcal{F}$ es una pila de convoluciones, normalización por lotes y activaciones ReLU. Si la transformación óptima está cerca de la identidad, es más fácil que $\mathcal{F}$ tienda a cero que aprender la identidad con capas no lineales, y el gradiente fluye directamente por la suma hacia las capas iniciales. Las variantes ResNet-34 y ResNet-50 difieren en la profundidad y en el tipo de bloque (dos convoluciones de $3\times3$ en la primera; un cuello de botella $1\times1$, $3\times3$, $1\times1$ en la segunda). Ambas terminan en un pooling promedio global, que en ResNet-34 produce un vector de 512 dimensiones; por eso la red acepta entradas de cualquier tamaño.
+
+Entrenar una red así es un problema de optimización no convexo, sin garantía de óptimo global \cite{brunton2026}. Con pocos datos, además, entrenar desde cero suele sobreajustar. El transfer learning reutiliza los pesos aprendidos en una tarea grande y reentrena solo las capas finales, que son las más específicas \cite{yosinski2014}. En este trabajo se congelan las capas iniciales y se reentrenan el último bloque residual y una capa de clasificación nueva.
+
+\subsection{Análisis de componentes principales}
+Dado un conjunto $\{x^{(i)}\}_{i=1}^m\subset\mathbb{R}^n$ centrado (se resta la media de entrenamiento), PCA busca la dirección unitaria $u$ que maximiza la varianza de las proyecciones. La solución es el autovector principal de la matriz de covarianza empírica
+\begin{equation}
+\Sigma=\frac1m\sum_{i=1}^m x^{(i)}x^{(i)\top},
+\end{equation}
+y las $k$ primeras componentes son los $k$ autovectores de mayor autovalor \cite{ng-pca,bishop2006}. Cada observación se representa como $y^{(i)}=U_k^\top x^{(i)}\in\mathbb{R}^k$. En imágenes no se divide cada píxel por su desvío, porque todos están en la misma escala y la normalización amplificaría el ruido de las zonas casi constantes.
+
+En la práctica no se forma $\Sigma$: se calcula la SVD de la matriz de datos centrada, $\bar X=U\Sigma_s V^\top$, cuyas columnas de $V$ son las direcciones principales y cuyos valores singulares dan la varianza de cada componente, $\lambda_j=\sigma_j^2/m$ \cite{brunton2026}. Es numéricamente más estable, porque $\kappa(\bar X^\top\bar X)=\kappa(\bar X)^2$, y es lo adecuado cuando $m<n$, caso en que $\Sigma$ tiene rango a lo sumo $m-1$. Por el teorema de Eckart–Young, la proyección sobre las $k$ primeras componentes es además la mejor aproximación de rango $k$ de los datos en norma de Frobenius. El valor de $k$ se elige de modo que la varianza explicada, $\sum_{j\le k}\lambda_j/\sum_j\lambda_j$, supere un umbral (por ejemplo 95\,\%).
+
+\subsection{Regresión logística}
+La regresión logística modela $P(y=1\mid x)=h_\theta(x)=\sigma(\theta^\top x)$, con $\sigma(z)=1/(1+e^{-z})$, y se ajusta minimizando la entropía cruzada ponderada por clase más un término de regularización:
+\begin{multline}
+\mathcal{L}(\theta)=-\sum_{i=1}^m w_{y^{(i)}}\Big[y^{(i)}\log h_\theta(x^{(i)})\\
++(1-y^{(i)})\log\big(1-h_\theta(x^{(i)})\big)\Big]+\frac\lambda2\|\theta\|_2^2,
+\end{multline}
+donde $w_c>0$ compensa el desbalance entre clases y $\lambda=1/C$ controla la regularización. Su Hessiano, $X^\top DX+\lambda I$ con $D$ diagonal de entradas $w_{y^{(i)}}h_\theta(x^{(i)})(1-h_\theta(x^{(i)}))\ge0$, es semidefinido positivo, por lo que $\mathcal{L}$ es convexa; con $\lambda>0$ es estrictamente convexa y tiene un único mínimo global, que los métodos de Newton o L-BFGS encuentran de manera confiable \cite{kolter,boyd2004}. Esta garantía es la diferencia de fondo con el entrenamiento de la red. La regresión logística es un clasificador discriminativo; su contraparte generativa, el análisis discriminante gaussiano, modela $p(x\mid y)$ con gaussianas multivariadas de covarianza común \cite{ng-gen,duda2001}.
+
+\subsection{Desbalance de clases y sobreajuste}
+En mamografía, los casos malignos suelen ser minoría. Un clasificador que predice siempre la clase mayoritaria obtiene una exactitud alta y es inútil, por lo que se usan pesos inversamente proporcionales a la frecuencia de cada clase, $w_c=m/(2m_c)$ con $m_c$ el número de ejemplos de la clase $c$, y métricas insensibles a la prevalencia. El sobreajuste se controla de cuatro maneras: los aumentos de datos, el congelamiento de la mayor parte de los parámetros, la regularización $\ell_2$ (\emph{weight decay} en la red, \emph{ridge} en la regresión logística) y la selección del modelo por desempeño en validación, nunca en test.
+
+\subsection{Métricas de evaluación}
+Para un umbral dado, la sensibilidad es $\mathrm{TPR}=TP/(TP+FN)$ y la especificidad $1-\mathrm{FPR}$, con $\mathrm{FPR}=FP/(FP+TN)$. La curva ROC grafica TPR contra FPR al variar el umbral, y el AUC equivale a la probabilidad de que el modelo asigne mayor puntaje a un caso maligno elegido al azar que a uno benigno \cite{fawcett2006}. A diferencia de la exactitud, no depende del umbral ni de la prevalencia de cada clase, lo que la hace adecuada para datos desbalanceados. Como los modelos se evalúan sobre las mismas imágenes de test, sus AUC están correlacionados; la diferencia se contrasta con el test de DeLong \cite{delong1988}, y los intervalos de confianza se estiman por \emph{bootstrap} remuestreando pacientes. El test de DeLong trata cada imagen como independiente, aunque una misma paciente puede tener varias lesiones, por lo que sus valores $p$ pueden ser algo optimistas; por eso se calculó además, en la reproducción del código (Sección~\ref{sec:impl}), el IC 95\,\% por \emph{bootstrap} de pacientes de la diferencia de AUC.
+
+\section{Materiales y métodos}
+\subsection{Datos}
+Se usa CBIS-DDSM \cite{lee2017,lee2016}, la versión curada del DDSM con mamografías de película digitalizadas, proyecciones craneocaudal (CC) y mediolateral oblicua (MLO), y anotaciones de masas y calcificaciones, distribuida bajo licencia CC BY 3.0. Se trabaja con los recortes de cada lesión (\emph{ROI and cropped images}), tomados de la copia en JPEG publicada en Kaggle (\url{https://www.kaggle.com/datasets/awsaf49/cbis-ddsm-breast-cancer-image-dataset}). Cada lesión tiene una etiqueta de patología que se reduce a dos clases: benigno (0), que incluye la categoría \emph{benign without callback}, y maligno (1). De las 3.568 lesiones de las cuatro particiones oficiales (masas y calcificaciones, entrenamiento y test) se usaron 3.567, de 1.566 pacientes, con un 40,8\,\% de malignas; una lesión se descartó porque su recorte no estaba en la copia y, para otra, se tomó la imagen de la columna de ROI. Como esa copia puede mezclar recortes y máscaras, se verificó visualmente una grilla de 16 recortes por clase y se aplicó un control automático; ninguno detectó máscaras binarias. La Tabla~\ref{tab:datos} resume cada partición.
+
+La partición en entrenamiento, validación y test se realiza por paciente y de forma estratificada, de modo que ninguna paciente, y por lo tanto ninguna de sus proyecciones CC y MLO, aparezca en más de una partición. Hacerlo por imagen filtraría información y sobreestimaría el AUC. Por eso se descarta la división oficial y se arma una nueva 70/15/15 sobre las pacientes, estratificada según si la paciente tiene alguna lesión maligna; en CBIS-DDSM cada paciente aparece con varios identificadores DICOM, por lo que se agrupa por el código \texttt{P\_xxxxx}. La partición se fija una sola vez (semilla 42), se verifica que ninguna paciente quede en dos particiones y es la misma para todos los modelos y semillas.
+
+\begin{table}[t]
+\centering\small
+\caption{Composición del dataset por partición.}\label{tab:datos}
+\begin{tabular}{lrrr}
+\toprule
+ & Entren. & Valid. & Test\\
+\midrule
+Pacientes & 1.096 & 235 & 235\\
+Imágenes & 2.501 & 541 & 525\\
+\% malignas & 41,2 & 39,0 & 41,0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Preprocesamiento}
+Las imágenes se convierten a escala de grises, se replican en tres canales, se redimensionan a $224\times224$ y se normalizan con la media y el desvío de ImageNet. Durante el entrenamiento se aplican giro horizontal aleatorio y rotaciones de hasta $10^\circ$, transformaciones que no alteran la etiqueta, como en \cite{krizhevsky2012}. Validación y test no usan aumentos.
+
+\subsection{Modelo principal: ResNet con fine-tuning parcial}
+Se parte de una ResNet-34 \cite{he2016} preentrenada en ImageNet. Se congelan todas las capas salvo el último bloque residual y se reemplaza la capa final por una lineal de dos salidas. Las capas de normalización por lotes de los bloques congelados se mantienen en modo evaluación, para que sus estadísticas no cambien con los datos de mamografías; las del último bloque sí se actualizan. Se entrena con Adam \cite{kingma2015} con los hiperparámetros de la Tabla~\ref{tab:hiper} y la pérdida ponderada por clase, en precisión mixta (float16) sobre GPU. Se conserva el modelo de la época con mayor AUC en validación.
+
+\begin{table}[t]
+\centering\small
+\caption{Hiperparámetros del modelo principal.}\label{tab:hiper}
+\begin{tabular}{ll}
+\toprule
+Parámetro & Valor\\
+\midrule
+Arquitectura & ResNet-34 (ImageNet)\\
+Capas entrenables & último bloque + capa final\\
+Optimizador & Adam\\
+Tasa de aprendizaje & $10^{-4}$\\
+Weight decay & $10^{-4}$\\
+Tamaño de lote & 16\\
+Épocas & 15\\
+Resolución de entrada & $224\times224$\\
+Pérdida & entropía cruzada ponderada\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Baselines lineales}
+Se implementan dos variantes, ambas con PCA y regresión logística ajustados solo sobre entrenamiento.
+\begin{itemize}
+\item \textbf{PCA sobre píxeles.} Las imágenes se reducen a $64\times64$ y se vectorizan ($n=4096$). PCA se calcula por SVD de la matriz centrada y $k$ se elige por varianza explicada del 95\,\%.
+\item \textbf{PCA sobre características.} Se extrae el vector de 512 dimensiones del pooling global de la ResNet-34 congelada, sin ningún reentrenamiento, y se le aplica PCA con el mismo criterio. Este baseline equivale a un \emph{linear probing}: mide cuánto aportan las características de ImageNet por sí solas.
+\end{itemize}
+En ambos casos se entrena una regresión logística con pesos de clase y regularización $\ell_2$; el parámetro $C$ se elige en validación sobre la grilla $\{10^{-3},\dots,10^{2}\}$ maximizando el AUC. Sobre píxeles, el 95\,\% de la varianza se alcanza con $k=37$ componentes y el $C$ elegido es 0,01; sobre características, con $k=128$ y $C=0{,}1$. Como ninguno de los dos pasos es aleatorio, los baselines no dependen de la semilla.
+
+\subsection{Protocolo de evaluación}
+Todas las decisiones (época, hiperparámetros y umbral) se toman en validación, y el conjunto de test se usa una única vez por modelo y semilla. El umbral se elige maximizando el índice de Youden \cite{youden1950}, $J=\mathrm{TPR}-\mathrm{FPR}$. Como en mamografía un falso negativo es más costoso que un falso positivo, se informa también la especificidad con el umbral que en validación da una sensibilidad del 90\,\%. Las semillas cambian la inicialización de la capa nueva, el orden de los lotes y los aumentos; la partición se mantiene fija. Para cada una de las cinco semillas:
+\begin{enumerate}
+\item se entrena la ResNet y se guarda la época con mayor AUC de validación;
+\item se ajustan PCA y la regresión logística con entrenamiento, y se elige $C$ en validación;
+\item se calculan los umbrales de cada modelo en validación;
+\item se evalúa cada modelo una única vez sobre test.
+\end{enumerate}
+Se reportan AUC, sensibilidad, especificidad y matriz de confusión, las curvas de aprendizaje del modelo principal, la media y el desvío del AUC entre semillas, el IC 95\,\% por \emph{bootstrap} (1.000 remuestreos; para la ResNet, el promedio de los límites de cada semilla) y el test de DeLong entre la ResNet y cada baseline, para cada semilla. Como estudio complementario, se repite el entrenamiento descongelando los dos últimos bloques residuales, para medir cuánto aporta reentrenar más capas.
+
+\subsection{Implementación}\label{sec:impl}
+El código está escrito en Python con PyTorch \cite{paszke2019} y scikit-learn \cite{pedregosa2011}, y está disponible en \url{https://github.com/edithSchamberger/tp-ml-mamografias}. El notebook principal es \texttt{notebooks/colab\_reproduccion.ipynb}, que ejecuta los módulos de \texttt{src/}; el notebook original, con los resultados aquí reportados, está en \texttt{notebooks/original/TP\_ML\_mamografias.ipynb}. Los experimentos se ejecutaron en Google Colab con una GPU NVIDIA Tesla T4.
+
+\begin{table*}[t]
+\centering\small
+\caption{Resultados en test. ResNet: media $\pm$ desvío sobre 5 semillas; los baselines son deterministas. IC 95\,\% del AUC por \emph{bootstrap} de pacientes. Sensibilidad y especificidad con el umbral de Youden; Espec.\ @ S90: especificidad con el umbral que da sensibilidad 0,90 en validación.}\label{tab:res}
+\begin{tabular}{lccccc}
+\toprule
+Modelo & AUC & IC 95\,\% & Sens. & Espec. & Espec.\ @ S90\\
+\midrule
+ResNet (fine-tuning) & 0,771 $\pm$ 0,005 & [0,711; 0,828] & 0,70 $\pm$ 0,05 & 0,69 $\pm$ 0,07 & 0,42 $\pm$ 0,05\\
+PCA píxeles + RL & 0,652 & [0,577; 0,721] & 0,71 & 0,49 & 0,22\\
+PCA features + RL & 0,747 & [0,683; 0,804] & 0,59 & 0,77 & 0,33\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Resultados}
+La Tabla~\ref{tab:res} resume el desempeño en test de los tres modelos y la Tabla~\ref{tab:semillas} muestra la variabilidad entre semillas. La Tabla~\ref{tab:bloques} compara descongelar uno o dos bloques. Las Figuras~1–3 muestran las curvas de aprendizaje, las curvas ROC y la matriz de confusión de la semilla de AUC mediano.
+
+La ResNet reentrenada obtuvo el mayor AUC en test, 0,771 $\pm$ 0,005, con poca variación entre semillas (de 0,766 a 0,777). El baseline sobre características de la red congelada alcanzó 0,747 y el baseline sobre píxeles, 0,652. Según el test de DeLong, la ResNet supera al baseline sobre píxeles en las cinco semillas ($p<0{,}001$), pero su diferencia con el baseline sobre características no es significativa en ninguna ($p$ entre 0,11 y 0,25), y los intervalos de confianza de ambos se superponen ampliamente. La Figura~2 muestra que las curvas ROC de estos dos modelos casi coinciden para FPR menores que 0,15 y que la ResNet queda por encima en la zona intermedia.
+
+Con el umbral de Youden, la ResNet logra una sensibilidad de 0,70 y una especificidad de 0,69 (Figura~3, semilla de AUC mediano: 151 de 215 malignas detectadas y 91 falsos positivos sobre 310 benignas). Con el umbral que en validación da sensibilidad 0,90, la sensibilidad en test fue de 0,88 $\pm$ 0,03 y la especificidad cayó a 0,42, el doble que la del baseline sobre píxeles (0,22) y mayor que la del baseline sobre características (0,33).
+
+\begin{table}[t]
+\centering\small
+\caption{AUC en test por semilla (los baselines no dependen de ella).}\label{tab:semillas}
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{lcccccc}
+\toprule
+Modelo & S1 & S2 & S3 & S4 & S5 & Media\\
+\midrule
+ResNet & 0,777 & 0,768 & 0,766 & 0,769 & 0,776 & 0,771\\
+PCA px & 0,652 & 0,652 & 0,652 & 0,652 & 0,652 & 0,652\\
+PCA feat. & 0,747 & 0,747 & 0,747 & 0,747 & 0,747 & 0,747\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las curvas de aprendizaje (Figura~1) muestran sobreajuste temprano. La pérdida de entrenamiento baja de forma sostenida y el AUC de entrenamiento llega a 0,97, mientras que la pérdida de validación promedio es mínima en la segunda época y sube desde la tercera, y el AUC de validación alcanza su máximo, cerca de 0,80, alrededor de la tercera. Las épocas elegidas por validación fueron 5, 3, 3, 8 y 4 (semillas 1 a 5). Descongelar dos bloques (Tabla~\ref{tab:bloques}) sube el AUC de validación de 0,799 a 0,824, pero deja el de test igual (0,772) y multiplica por cuatro su variabilidad (el desvío pasa de 0,005 a 0,020).
+
+\begin{table}[t]
+\centering\small
+\caption{Efecto de la cantidad de bloques descongelados.}\label{tab:bloques}
+\begin{tabular}{lcc}
+\toprule
+Bloques entrenables & AUC val. & AUC test\\
+\midrule
+1 (último) & 0,799 $\pm$ 0,007 & 0,771 $\pm$ 0,005\\
+2 (últimos dos) & 0,824 $\pm$ 0,012 & 0,772 $\pm$ 0,020\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Reproducción.} Los resultados se reprodujeron ejecutando los módulos del repositorio en una GPU T4. El AUC de la ResNet fue 0,772 $\pm$ 0,005 (original: 0,771 $\pm$ 0,005), los baselines coincidieron (0,652 y 0,748) y las épocas elegidas con un bloque fueron las mismas. Las diferencias menores (hasta 0,01 en AUC; mayores en el umbral de Youden, que es inestable) se atribuyen al no determinismo de la GPU. Además, el IC 95\,\% por \emph{bootstrap} de pacientes de la diferencia de AUC con el baseline sobre características incluye el 0 en las cinco semillas, y con el de píxeles lo excluye en las cinco, lo que respalda que la primera diferencia no es significativa aun considerando que una misma paciente puede tener varias lesiones.
+
+\section{Discusión}
+La comparación de los tres modelos permite separar dos aportes. Pasar de píxeles a las características de ImageNet, con el mismo clasificador lineal, sube el AUC en casi 0,10; reentrenar el último bloque agrega otros 0,02, que no son significativos con este tamaño de test. Es decir, la mayor parte de lo que la red «sabe» sobre estas lesiones ya está en una representación aprendida sobre imágenes naturales, lo que coincide con lo observado sobre la transferibilidad de las capas intermedias \cite{yosinski2014}. El baseline sobre píxeles muestra el límite opuesto: 37 componentes retienen el 95\,\% de la varianza, pero esa varianza corresponde sobre todo a variaciones de brillo y forma a gran escala, no a la textura del borde de una masa o a la morfología de las calcificaciones, que es lo que distingue la malignidad y que además se pierde al reducir a $64\times64$. Máxima varianza no implica máxima información discriminativa.
+
+Los AUC obtenidos están lejos del 0,93 de \cite{shen2021}, pero no son comparables: allí se usan mamografías digitales completas de un dataset propio cien veces mayor y una arquitectura diseñada para alta resolución; aquí, recortes de película digitalizada a $224\times224$ y una red casi congelada.
+
+\textbf{Aprendizaje con pocos datos.} Con 2.501 imágenes de entrenamiento, el último bloque de la ResNet ($\sim$13 millones de parámetros) memoriza el conjunto en pocas épocas: la brecha entre el AUC de entrenamiento (0,97) y el de validación (0,76--0,80) es el síntoma típico de alta varianza. Que la pérdida de validación suba mientras el AUC se mantiene indica además que el modelo se vuelve demasiado confiado en sus predicciones. Esto sugiere que más datos o más regularización (más aumentos, \emph{dropout}, menor tasa de aprendizaje) ayudarían más que reentrenar más capas, como confirma la Tabla~\ref{tab:bloques}: con dos bloques el modelo se ajusta mejor a validación, pero no generaliza mejor. La diferencia entre el AUC de validación ($\sim$0,80) y el de test ($\sim$0,77) refleja el optimismo de elegir la mejor de 15 épocas mirando validación; por eso el test se usó una sola vez. No se repitió el experimento con subconjuntos de entrenamiento más chicos, por lo que no se puede afirmar cómo cambia la ventaja del fine-tuning con el tamaño de los datos.
+
+\textbf{Elección del umbral.} El índice de Youden pesa por igual los dos errores, pero en mamografía no cuestan lo mismo: un falso negativo es un cáncer no detectado, mientras que un falso positivo es una biopsia innecesaria. Con sensibilidad cercana a 0,90, la ResNet clasifica mal a casi seis de cada diez lesiones benignas; es en esa zona de alta sensibilidad donde el fine-tuning aporta más que el baseline sobre características (0,42 contra 0,33 de especificidad), aunque sigue lejos de un uso clínico. Además, el umbral de Youden varió entre 0,31 y 0,80 según la semilla, lo que indica que las probabilidades de la red no están calibradas: el AUC es estable entre semillas, pero el punto de operación no.
+
+\textbf{Limitaciones.} Primero, el tamaño del dataset es muy inferior al de \cite{shen2021}, por lo que la varianza de las métricas es mayor y las comparaciones con sus resultados no son directas. Segundo, CBIS-DDSM no incluye estudios normales y sus imágenes son películas digitalizadas, no mamografías digitales actuales, por lo que la tarea no equivale al cribado real; si además se usan recortes de lesiones, la tarea es más fácil todavía. Tercero, redimensionar a $224\times224$ descarta detalle fino, como las microcalcificaciones. Cuarto, el desbalance de clases se mitiga con pesos, pero no se elimina. Quinto, el test de DeLong asume imágenes independientes, aunque una paciente puede aportar varias lesiones; el \emph{bootstrap} por paciente de la diferencia de AUC mitiga esta limitación, pero no la elimina. Por último, el trabajo no tiene validez clínica: no se comparó con radiólogos ni se validó en datos de otra institución.
+
+\section{Conclusiones}
+Con un dataset público y una GPU gratuita, el fine-tuning parcial de una ResNet-34 clasificó lesiones de CBIS-DDSM con un AUC de 0,771, contra 0,652 de un clasificador lineal sobre píxeles. Sin embargo, casi toda esa mejora se obtiene sin reentrenar: un PCA con regresión logística sobre las características de la red congelada llega a 0,747, y la diferencia restante no es significativa. Reentrenar sí mejora la especificidad cuando se exige alta sensibilidad, pero sobreajusta desde las primeras épocas. La respuesta a la pregunta planteada es, entonces, que con estos recursos el fine-tuning mejora poco respecto de un clasificador lineal, siempre que este use una representación preentrenada; sobre píxeles crudos, la mejora es grande. Como trabajo futuro se propone aumentar la resolución de entrada, incorporar un módulo de atención sobre regiones locales inspirado en \cite{shen2021} y evaluar en un segundo dataset para medir la generalización.
+
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{1pt}
+\bibitem{shen2021} Y. Shen et al., ``An interpretable classifier for high-resolution breast cancer screening images utilizing weakly supervised localization,'' \emph{Medical Image Analysis}, vol. 68, art. 101908, 2021. arXiv:2002.07613.
+\bibitem{he2016} K. He, X. Zhang, S. Ren y J. Sun, ``Deep residual learning for image recognition,'' en \emph{CVPR}, 2016, pp. 770--778.
+\bibitem{krizhevsky2012} A. Krizhevsky, I. Sutskever y G. E. Hinton, ``ImageNet classification with deep convolutional neural networks,'' en \emph{NeurIPS}, 2012.
+\bibitem{simonyan2015} K. Simonyan y A. Zisserman, ``Very deep convolutional networks for large-scale image recognition,'' en \emph{ICLR}, 2015.
+\bibitem{deng2009} J. Deng et al., ``ImageNet: a large-scale hierarchical image database,'' en \emph{CVPR}, 2009.
+\bibitem{yosinski2014} J. Yosinski, J. Clune, Y. Bengio y H. Lipson, ``How transferable are features in deep neural networks?,'' en \emph{NeurIPS}, 2014.
+\bibitem{shen2019} L. Shen et al., ``Deep learning to improve breast cancer detection on screening mammography,'' \emph{Scientific Reports}, vol. 9, art. 12495, 2019.
+\bibitem{wu2020} N. Wu et al., ``Deep neural networks improve radiologists' performance in breast cancer screening,'' \emph{IEEE Trans. Medical Imaging}, vol. 39, n.º 4, pp. 1184--1194, 2020.
+\bibitem{mckinney2020} S. M. McKinney et al., ``International evaluation of an AI system for breast cancer screening,'' \emph{Nature}, vol. 577, pp. 89--94, 2020.
+\bibitem{ng-pca} A. Ng, ``CS229 lecture notes: principal components analysis,'' Stanford University.
+\bibitem{ng-gen} A. Ng, ``CS229 lecture notes: generative learning algorithms,'' Stanford University.
+\bibitem{kolter} Z. Kolter, ``Convex optimization overview,'' CS229 section notes, Stanford University, 2007.
+\bibitem{boyd2004} S. Boyd y L. Vandenberghe, \emph{Convex Optimization}, Cambridge University Press, 2004.
+\bibitem{brunton2026} S. L. Brunton, \emph{Optimization: A Bootcamp for Machine Learning, Inverse Problems, and Control}, Cambridge University Press, 2026. ISBN 978-1-009-75586-3, DOI: 10.1017/9781009755856.
+\bibitem{bishop2006} C. M. Bishop, \emph{Pattern Recognition and Machine Learning}, Springer, 2006.
+\bibitem{duda2001} R. O. Duda, P. E. Hart y D. G. Stork, \emph{Pattern Classification}, 2.ª ed., Wiley, 2001.
+\bibitem{fawcett2006} T. Fawcett, ``An introduction to ROC analysis,'' \emph{Pattern Recognition Letters}, vol. 27, n.º 8, pp. 861--874, 2006.
+\bibitem{delong1988} E. R. DeLong, D. M. DeLong y D. L. Clarke-Pearson, ``Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach,'' \emph{Biometrics}, vol. 44, n.º 3, pp. 837--845, 1988.
+\bibitem{youden1950} W. J. Youden, ``Index for rating diagnostic tests,'' \emph{Cancer}, vol. 3, n.º 1, pp. 32--35, 1950.
+\bibitem{lee2017} R. S. Lee et al., ``A curated mammography data set for use in computer-aided detection and diagnosis research,'' \emph{Scientific Data}, vol. 4, art. 170177, 2017.
+\bibitem{lee2016} R. Sawyer Lee, F. Gimenez, A. Hoogi y D. Rubin, ``Curated Breast Imaging Subset of DDSM'' [Dataset], The Cancer Imaging Archive, 2016. DOI: 10.7937/K9/TCIA.2016.7O02S9CY.
+\bibitem{kingma2015} D. P. Kingma y J. Ba, ``Adam: a method for stochastic optimization,'' en \emph{ICLR}, 2015.
+\bibitem{paszke2019} A. Paszke et al., ``PyTorch: an imperative style, high-performance deep learning library,'' en \emph{NeurIPS}, 2019.
+\bibitem{pedregosa2011} F. Pedregosa et al., ``Scikit-learn: machine learning in Python,'' \emph{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figs/fig1_curvas_aprendizaje.png}
+\caption{Curvas de aprendizaje de la ResNet con fine-tuning (media $\pm$ desvío sobre 5 semillas): pérdida ponderada y AUC en entrenamiento y validación.}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figs/fig2_roc.png}
+\caption{Curvas ROC en test de los modelos comparados (ResNet: semilla de AUC mediano).}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\columnwidth]{figs/fig3_matriz_confusion.png}
+\caption{Matriz de confusión en test de la ResNet (semilla de AUC mediano) con el umbral de Youden elegido en validación.}
+\end{figure}
+
+\end{document}
