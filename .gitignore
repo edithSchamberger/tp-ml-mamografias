@@ -1,0 +1,40 @@
+# --- Datos (CBIS-DDSM se descarga desde Kaggle; ver README) ---
+data/
+datos/
+*.dcm
+*.zip
+cbis-ddsm*/
+
+# --- Pesos de modelos ---
+*.pt
+*.pth
+*.ckpt
+checkpoints/
+
+# --- Credenciales ---
+kaggle.json
+access_token
+.env
+.env.*
+*.pem
+*.key
+
+# --- Corridas de prueba (no son resultados del paper) ---
+results/quick/
+results/prueba*/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+*.egg-info/
+
+# --- Editores / sistema ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
