@@ -81,7 +81,7 @@ def load_cases(data_root):
 def summary(df, cases):
     return {"lesiones": int(len(cases)), "sin_recorte": int(cases["path"].isna().sum()),
             "imagenes_usadas": int(len(df)), "pacientes": int(df["patient"].nunique()),
-            "pct_malignas": round(100 * df["label"].mean(), 1),
+            "pct_malignas": round(float(100 * df["label"].mean()), 1),
             "recortes_tomados_de_columna_mascara": int((df["path_from"] == "ROI mask file path").sum())}
 
 

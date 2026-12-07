@@ -44,8 +44,8 @@ def bootstrap_auc_ci(y, p, groups, n_boot=1000, seed=0):
 def bootstrap_auc_diff_ci(y, p1, p2, groups, n_boot=1000, seed=0):
     """IC 95 % percentil de AUC(p1) − AUC(p2), remuestreando pacientes (las mismas para ambos modelos).
 
-    Devuelve dict con la diferencia observada, el IC y la fracción de remuestreos con diferencia ≤ 0
-    (aproximación a un p unilateral; ×2 para bilateral).
+    Devuelve dict con la diferencia observada, el IC, la fracción de remuestreos con diferencia ≤ 0 y un
+    p bilateral aproximado, 2·min(P(d ≤ 0), P(d ≥ 0)), acotado a 1.
     """
     rng = np.random.default_rng(seed)
     pats, by_pat = _patient_index(groups)
@@ -57,8 +57,9 @@ def bootstrap_auc_diff_ci(y, p1, p2, groups, n_boot=1000, seed=0):
     diffs = np.asarray(diffs)
     lo, hi = np.percentile(diffs, [2.5, 97.5])
     frac_le0 = float((diffs <= 0).mean())
+    frac_ge0 = float((diffs >= 0).mean())
     return dict(dif_auc=roc_auc_score(y, p1) - roc_auc_score(y, p2), ic_lo=lo, ic_hi=hi,
-                frac_dif_le_0=frac_le0, p_bilateral_aprox=min(1.0, 2 * min(frac_le0, 1 - frac_le0)),
+                frac_dif_le_0=frac_le0, p_bilateral_aprox=min(1.0, 2 * min(frac_le0, frac_ge0)),
                 n_boot_validos=len(diffs))
 
 
