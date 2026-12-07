@@ -2,7 +2,7 @@
 
 ## `colab_original/` — la corrida que reporta el paper
 
-Extraído de las salidas de `notebooks/TP_ML_mamografias.ipynb` (Colab, GPU Tesla T4) con
+Extraído de las salidas de `notebooks/original/TP_ML_mamografias.ipynb` (Colab, GPU Tesla T4) con
 `python scripts/extract_notebook_results.py`. No se recalculó ni se cambió ningún número.
 
 | Archivo | Contenido | Tabla/figura del paper |

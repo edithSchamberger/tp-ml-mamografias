@@ -23,12 +23,23 @@ con dos bloques descongelados.
 Resultados publicados (AUC en test): ResNet 0,771 ± 0,005 · PCA sobre características 0,747 · PCA sobre
 píxeles 0,652. Están en [`results/colab_original/`](results/colab_original/).
 
+## Notebooks
+
+- **Principal:** [`notebooks/colab_reproduccion.ipynb`](notebooks/colab_reproduccion.ipynb). Corre el
+  código de `src/` en Colab: verificación de datos, prueba rápida y reproducción completa. Es el punto de
+  partida para volver a correr el trabajo.
+- **Original:** [`notebooks/original/TP_ML_mamografias.ipynb`](notebooks/original/TP_ML_mamografias.ipynb).
+  Es el notebook ejecutado en Colab con sus salidas: **contiene los resultados que reporta el paper** y se
+  conserva sin cambios como registro de esa corrida. El paper lo cita por su nombre
+  (`TP_ML_mamografias.ipynb`).
+
 ## Estructura
 
 ```
 notebooks/
-  TP_ML_mamografias.ipynb      notebook ejecutado en Colab: fuente de los números del paper
-  colab_reproduccion.ipynb     corre el código de src/ en Colab
+  colab_reproduccion.ipynb     notebook principal: corre el código de src/ en Colab
+  original/
+    TP_ML_mamografias.ipynb    notebook ejecutado con los resultados del paper (sin cambios)
 src/
   config.py                    hiperparámetros (Tabla 2 del paper)
   download_data.py             descarga de CBIS-DDSM desde Kaggle
@@ -48,7 +59,7 @@ results/
 paper/                         PDF final
 ```
 
-Correspondencia con el notebook: celda 6 → `data.load_cases`; 10–11 → `data.patient_split`;
+Correspondencia con el notebook original: celda 6 → `data.load_cases`; 10–11 → `data.patient_split`;
 13 → `data.preload_images`; 15 → `metrics`; 17 y 22 → `baselines`; 20 → `resnet`; 24–26 → `run_all`;
 28 → `figures`.
 
@@ -107,8 +118,9 @@ Opciones de `run_all`: `--data-root`, `--out`, `--epochs`, `--no-ablation`, `--n
 
 Abrí [`notebooks/colab_reproduccion.ipynb`](notebooks/colab_reproduccion.ipynb) en Colab, elegí GPU T4,
 completá `REPO_URL` (o subí un `.zip` del repo) y ejecutá todo. Tarda unos 35–40 min y al final
-descarga `resultados_reproduccion.zip`. El notebook original `TP_ML_mamografias.ipynb` también corre en
-Colab de punta a punta.
+descarga `resultados_reproduccion.zip`. El notebook original
+[`notebooks/original/TP_ML_mamografias.ipynb`](notebooks/original/TP_ML_mamografias.ipynb) también corre
+en Colab de punta a punta.
 
 ### Probar sin descargar los datos
 

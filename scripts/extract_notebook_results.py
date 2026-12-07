@@ -1,7 +1,7 @@
 """Extrae los resultados guardados en las salidas del notebook ejecutado en Colab.
 
 Uso:
-    python scripts/extract_notebook_results.py [notebooks/TP_ML_mamografias.ipynb] [results/colab_original]
+    python scripts/extract_notebook_results.py [notebooks/original/TP_ML_mamografias.ipynb] [results/colab_original]
 
 No recalcula nada: copia tablas, figuras y el JSON tal como quedaron en las salidas, y convierte el
 log impreso del entrenamiento (celda "Entrenamiento con 5 semillas") en CSV. De ese log salen las
@@ -60,7 +60,7 @@ LOG_RE = re.compile(r"semilla (\d+) \| época\s+(\d+) \| loss ([\d.]+)/([\d.]+) 
 
 
 def main():
-    nb_path = Path(sys.argv[1] if len(sys.argv) > 1 else "notebooks/TP_ML_mamografias.ipynb")
+    nb_path = Path(sys.argv[1] if len(sys.argv) > 1 else "notebooks/original/TP_ML_mamografias.ipynb")
     out = Path(sys.argv[2] if len(sys.argv) > 2 else "results/colab_original")
     out.mkdir(parents=True, exist_ok=True)
     nb = json.loads(nb_path.read_text(encoding="utf-8"))
