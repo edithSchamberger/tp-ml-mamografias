@@ -1,0 +1,9 @@
+{
+  "hardware": "Tesla T4",
+  "k_pca_pixeles": 37,
+  "C_pca_pixeles": 0.01,
+  "k_pca_features": 128,
+  "C_pca_features": 0.1,
+  "imagenes": 3567,
+  "pacientes": 1566
+}

@@ -1,0 +1,4 @@
+split,train,val,test
+Pacientes,1096,235,235
+Imagenes,2501,541,525
+pct_malignas,41.2,39.0,41.0

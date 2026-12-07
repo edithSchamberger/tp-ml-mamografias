@@ -1,0 +1,4 @@
+Modelo,AUC,IC95 (bootstrap),Sens.,Espec.,Espec. @ sens 90%
+ResNet (fine-tuning),0.771 ± 0.005,[0.711; 0.828],0.698 ± 0.045,0.688 ± 0.065,0.423 ± 0.049
+PCA píxeles + RL,0.652,[0.577; 0.721],0.707,0.487,0.216
+PCA features + RL,0.747,[0.683; 0.804],0.591,0.774,0.332
