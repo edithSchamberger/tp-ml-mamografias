@@ -31,7 +31,7 @@ from .data import load_cases, patient_split, preload_images, split_indices, summ
 from .download_data import resolve_data_root
 from .metrics import bootstrap_auc_diff_ci, delong_test, evaluate
 
-# Valores publicados en paper/Paper_TP_ML_final.pdf (Tablas 1, 3, 4 y 5 y sección 4.4).
+# Valores publicados en paper/Paper_TP_ML_final_v2.pdf (Tablas 1, 3, 4 y 5 y sección 4.4).
 # Se usan solo para compararlos con lo que sale de esta corrida; nunca para ajustar nada.
 PAPER = {
     "pacientes_train": 1096, "pacientes_val": 235, "pacientes_test": 235,

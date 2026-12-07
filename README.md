@@ -3,7 +3,7 @@
 TP Final de Machine Learning, Maestría en Tecnología de la Información, Universidad de Palermo
 (Prof. Marcelo Bozunovsky). Danisa Fernández, Horacio Patricelli y Edith Schamberger.
 
-El paper está en [`paper/Paper_TP_ML_final.pdf`](paper/Paper_TP_ML_final.pdf).
+El paper está en [`paper/Paper_TP_ML_final_v2.pdf`](paper/Paper_TP_ML_final_v2.pdf).
 
 ## Objetivo
 
